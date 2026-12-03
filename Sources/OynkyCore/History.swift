@@ -11,17 +11,17 @@ public struct Record: Equatable, Sendable {
     }
 }
 
-/// The last 7 days of samples, one tab-separated file per local day: small, greppable,
+/// The last 14 days of samples, one tab-separated file per local day: small, greppable,
 /// and a line cut short by a crash only loses that line.
 public struct History: Sendable {
     public let directory: URL
-    public static let days = 7
+    public static let days = 14
 
     public init(directory: URL) {
         self.directory = directory
     }
 
-    /// Appends one sample. Starting a new day's file also deletes the files older than 7 days.
+    /// Appends one sample. Starting a new day's file also deletes the files older than 14 days.
     public func append(_ apps: [AppUsage], at time: Date) throws {
         let file = directory.appending(path: Self.fileName(time))
         if !FileManager.default.fileExists(atPath: file.path) {

@@ -33,13 +33,13 @@ func days(_ n: Int, from date: Date = noon) -> Date {
     #expect(history.records(since: noon, now: noon).count == 1)
 }
 
-@Test func onlySevenDaysAreKept() throws {
+@Test func onlyFourteenDaysAreKept() throws {
     let history = tempHistory()
     try FileManager.default.createDirectory(at: history.directory, withIntermediateDirectories: true)
     try "keep me".write(to: history.directory.appending(path: "notes.txt"), atomically: true, encoding: .utf8)
-    for n in -8...0 { try history.append([zen], at: days(n)) }
+    for n in -15...0 { try history.append([zen], at: days(n)) }
     let files = try FileManager.default.contentsOfDirectory(atPath: history.directory.path)
-    #expect(files.filter { $0.hasSuffix(".tsv") }.count == 7)
+    #expect(files.filter { $0.hasSuffix(".tsv") }.count == 14)
     #expect(files.contains("notes.txt"))
 }
 
