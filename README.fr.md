@@ -56,7 +56,7 @@ Music                               2.9 %      2 mW  980,4 MB      1
 
 Le CPU est un pourcentage d'un cœur, comme `top` : 250 % veut dire deux cœurs et demi occupés.
 
-L'historique est dans `~/Library/Application Support/oynky/`, un fichier par jour séparé par tabulations, 7 jours gardés.
+L'historique est dans `~/Library/Application Support/oynky/`, un fichier par jour séparé par tabulations, 14 jours gardés.
 
 ## Développement
 

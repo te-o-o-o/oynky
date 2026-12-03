@@ -56,7 +56,7 @@ Music                               2.9 %      2 mW  980.4 MB      1
 
 CPU is a percentage of one core, like `top`: 250 % means two and a half cores busy.
 
-The history lives in `~/Library/Application Support/oynky/`, one tab-separated file per day, 7 days kept.
+The history lives in `~/Library/Application Support/oynky/`, one tab-separated file per day, 14 days kept.
 
 ## Development
 
