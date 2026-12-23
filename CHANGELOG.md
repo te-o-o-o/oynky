@@ -4,6 +4,10 @@
 
 ### Added
 
+- A panel instead of the plain menu: third-party CPU as a curve over 1 hour, 24 hours or 7 days (hover it for any minute), findings as cards, each app with its icon and its last hour drawn small, the battery share as a bar.
+- One notification for all the new findings of a minute, and "Ignore this app" to silence an app (undo it in the panel).
+- Your week, every Monday: the third-party CPU against the week before, the apps behind it, newcomers, apps on the rise, installs and macOS reports; the panel shows the week so far.
+- A feather in the menu bar: still and colorless while all is well, teal and slowly swaying when something is worth a look.
 - Under each process: what it does, who signed it and how it starts (launched by an app, or on its own), with when it runs and whether that is normal for macOS's usual suspects.
 - Programs with no author say where they come from: the script an interpreter runs, where the program lives (Homebrew, npm, a build or temporary folder), the folder it was started from, and the app that downloaded it.
 - Claude Code shows up as `claude`, all versions together, instead of its version number.

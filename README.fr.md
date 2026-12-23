@@ -13,12 +13,13 @@ Le Moniteur d'activité dit combien. oynky dit qui, depuis quand, et si c'est no
 - **Installées récemment** : les apps et services d'arrière-plan ajoutés ces 7 derniers jours, ce que chacun a consommé depuis, et les processus qu'il a laissés tourner pour de bon.
 - **Des noms qui parlent** : sous chaque processus, ce qu'il fait, qui l'a fait et comment il démarre : `mediaanalysisd` devient « Analyse photos et vidéos · Apple », un helper « Google LLC · se lance toute seule ». Les programmes sans auteur disent plutôt d'où ils viennent : `node` devient « mcp-pdf-server · signée localement, sans auteur · Homebrew · lancée par Ghostty », une app « téléchargée avec Zen », un outil « dans un dossier temporaire · depuis ~/workspace/oynky ». Au survol : quand il tourne et si c'est normal.
 - **Coût en batterie** : la part d'une charge complète prise par chaque app sur les dernières 24 heures, et les minutes de batterie qu'elle coûte une fois que le Mac a tourné sur batterie.
-- **Notifications** : au plus une fois par jour et par constat, seulement quand il est nouveau. Un clic ouvre le menu.
-- **Vue en direct** : les apps qui consomment le plus de CPU, d'énergie et de mémoire en ce moment et sur la dernière heure, leurs helpers comptés avec elles (les renderers de Chrome sont Chrome).
-- **Discret et léger** : une icône dans la barre des menus qui change quand quelque chose mérite un coup d'œil, environ 0,2 % d'un cœur basse consommation, rien à régler.
+- **Notifications** : au plus une fois par jour et par constat, seulement quand il est nouveau, tous les nouveaux d'une minute en une seule. « Ignorer cette app » la fait taire pour de bon (annulable dans le panneau). Un clic ouvre le panneau.
+- **Votre semaine** : chaque lundi, la semaine passée en quelques lignes : le CPU des apps tierces face à la semaine d'avant, les apps derrière, les nouvelles, celles en hausse, les installations et les rapports de macOS. Le panneau montre la semaine en cours.
+- **Un panneau qui se lit, pas une liste à déchiffrer** : le CPU des apps tierces en une courbe sur la dernière heure, la journée ou la semaine (survolez-la pour n'importe quelle minute), les constats en cartes, puis les apps qui consomment le plus de CPU, d'énergie ou de mémoire en ce moment, chacune avec son icône et sa dernière heure en petit. Les helpers comptent avec leur app (les renderers de Chrome sont Chrome).
+- **Discret et léger** : une plume dans la barre des menus, immobile et sans couleur quand tout va bien, turquoise et qui se balance doucement quand quelque chose mérite un coup d'œil. Environ 0,1 % d'un cœur basse consommation, rien à régler.
 - **Lecture seule** : oynky lit ce que macOS suit déjà. Pas de root, pas de réseau, pas de helper ; il n'envoie aucun signal, ne ralentit rien, ne tue rien. Chaque explication vient du Mac lui-même (signatures, services de lancement, pages de manuel) ou d'un petit glossaire écrit à la main.
 
-**Pas encore** : le vrai design de l'icône et du menu, avec de petits graphiques.
+**Pas encore** : l'icône de l'app.
 
 ## Installation
 
@@ -35,7 +36,7 @@ Cliquez sur l'icône puis **Ouvrir à la connexion** pour la lancer avec la sess
 
 ## Utilisation
 
-Cliquez sur l'icône de la barre des menus : d'abord ce qui est suspect, puis la vue en direct. Menu ouvert, tout se met à jour chaque seconde ; survolez une ligne suspecte pour le détail.
+Cliquez sur la plume : la courbe, les constats, puis la vue en direct. Panneau ouvert, tout se met à jour toutes les 2 secondes ; survolez une carte ou une ligne pour le détail.
 
 Le même binaire est un outil en ligne de commande :
 
