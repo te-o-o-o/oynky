@@ -1,4 +1,4 @@
-/// Turns snapshots taken at any pace (every second while watched, every few seconds
+/// Turns snapshots taken at any pace (every 2 s while watched, every few seconds
 /// otherwise, right away on an event) into the live view and one history sample per minute.
 public struct Monitor: Sendable {
     /// Usage over the last interval, empty until the second snapshot.

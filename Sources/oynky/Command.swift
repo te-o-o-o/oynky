@@ -15,7 +15,7 @@ func fail(_ message: String) -> Never {
 }
 
 // The same figures in the table and in the menu.
-func percent(_ cpu: Double) -> String { String(format: "%.1f %%", cpu) }
+func percent(_ cpu: Double) -> String { String(format: "%.1f %%", locale: .current, cpu) }
 func milliwatts(_ watts: Double) -> String { String(format: "%.0f mW", watts * 1000) }
 func bytes(_ memory: UInt64) -> String { ByteCountFormatter.string(fromByteCount: Int64(memory), countStyle: .memory) }
 
