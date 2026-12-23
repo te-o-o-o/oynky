@@ -5,8 +5,8 @@ This project is outside the global stack table on purpose (macOS-only, Swift, li
 
 | Target | Role | Rule |
 |---|---|---|
-| `OynkyCore` | libproc snapshots, per-app usage, `Monitor` (any pace in, live view + one history line per minute out), `History` (daily files), findings rules, installs, macOS reports | no AppKit, no UI; rules are pure functions over records, unit-tested |
-| `oynky` | one binary: no argument starts the menu bar app (`MenuBar.swift`: pace, events, menu), `oynky top` is the command (`Command.swift`) | thin shells: AppKit and output only, anything both need goes into the core |
+| `OynkyCore` | libproc snapshots, per-app usage, `Monitor` (any pace in, live view + one history line per minute out), `History` (daily files), findings rules, `week()` (a week against the one before), installs, macOS reports | no AppKit, no UI; rules are pure functions over records, unit-tested |
+| `oynky` | one binary: no argument starts the menu bar app (`MenuBar.swift`: pace, events, findings; `Panel.swift`: the SwiftUI panel; `Feather.swift`: the menu bar glyph), `oynky top` is the command (`Command.swift`) | thin shells: AppKit, SwiftUI and output only, anything both need goes into the core |
 
 ## Commands
 
@@ -22,6 +22,8 @@ This project is outside the global stack table on purpose (macOS-only, Swift, li
 - Energy is `ri_energy_nj` (rusage v6); `ri_billed_energy` is 0 for most apps.
 - Without root, `proc_pid_rusage` fails on other users' processes (~1/3 of them): counted in `Snapshot.unreadable`, never an error.
 - Pass the previous snapshot to `snapshot(after:)`: re-reading every path and app name doubled the CPU at rest.
+- Animations on the status item: cap `preferredFrameRateRange` (15), or the WindowServer redraws the menu bar at 120 Hz.
+- No `@State` (no SwiftUI macros plugin in the Command Line Tools): view state lives in `PanelModel`.
 - Never set the status item's image when it has not changed: menu bar managers (Thaw) re-query it through Accessibility each time, and that work is billed to oynky.
 - The app runs on efficiency cores: benchmarks on the command line read ~7× lower than the real cost. Measure the bundled app.
 - `#expect`/`#require` cannot call `mutating` methods (`monitor.add`): store the result first.
@@ -36,6 +38,6 @@ This project is outside the global stack table on purpose (macOS-only, Swift, li
 ## Rules
 
 - Keep `README.md` and `README.fr.md`, `docs/notes.md` and `docs/notes.fr.md` in sync, in the same change.
-- Menu text goes through `tr(english, french)`. Glossary entries (`Glossary.swift`) always come in both languages; only write what is sure, keep a doubtful one out.
-- The icon and menu are placeholders (SF Symbols, plain NSMenu) until the design pass: no mascot.
+- Panel text goes through `tr(english, french)`. Glossary entries (`Glossary.swift`) always come in both languages; only write what is sure, keep a doubtful one out.
+- The panel follows the "Papaye" mockup (teal accent `#30D9C0`, dark); the menu bar glyph has exactly two states: still and colorless, or teal and swaying on a finding. No mascot.
 - Commits: one line, Conventional Commits, no body, no trailer.

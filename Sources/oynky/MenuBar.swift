@@ -2,20 +2,24 @@ import AppKit
 import IOKit.ps
 import OynkyCore
 import ServiceManagement
+import SwiftUI
 
 // ponytail: inline English/French pairs; move to Localizable.strings once they outgrow a handful.
 let french = Locale.preferredLanguages.first?.hasPrefix("fr") == true
 func tr(_ english: String, _ frenchText: String) -> String { french ? frenchText : english }
 
 @MainActor
-final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-    let menu = NSMenu()
+final class MenuBar: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+    let item = NSStatusBar.system.statusItem(withLength: Feather.size.width + 6)
+    let popover = NSPopover()
+    let panel = PanelModel()
     let history = History(directory: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(path: "oynky"))
     var monitor = Monitor()
     var timer: Timer?
-    var menuOpen = false
-    var alerting = false
+    var panelOpen = false
+    var closedAt = Date.distantPast
+    var alerting: Bool?
+    var sway: CALayer?
     var sources: [any DispatchSourceProtocol] = []
 
     /// The last 6 hours of history, kept in memory for the rules that run every minute.
@@ -26,9 +30,10 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var climbs: [Climb] = []
     var installed: [Install] = []
     var flagged: [Report] = []
-    var lastHour: [AppUsage] = []
     var sinceInstall: [String: AppUsage] = [:]
     var battery = Battery.read()
+    /// The last 24 hours of history, read when the panel opens: the battery share and the 24 h curve.
+    var lastDay: [Record] = []
     /// Watt-hours per app over the last 24 hours.
     var day: [String: Double] = [:]
     static let drawKey = "draw"
@@ -37,6 +42,12 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var launchedBy: [String: String] = [:]
     var services: [String: String] = [:]
     var explained: [String: (line: String?, tip: String?, live: Bool)] = [:]
+    var icons: [String: NSImage?] = [:]
+    /// Apps the user asked to ignore: dropped from every finding, so they neither ring nor sway the feather.
+    var ignored = Set(UserDefaults.standard.stringArray(forKey: MenuBar.ignoredKey) ?? [])
+    static let ignoredKey = "ignored"
+    /// The week in progress, for the panel: it reads up to 14 days of history, so not on every open.
+    var weekCache: (at: Date, text: (title: String, lines: [String]))?
 
     static let window: TimeInterval = 6 * 3600
     static let week: TimeInterval = 7 * 86400
@@ -50,9 +61,22 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationDidFinishLaunching(_: Notification) {
-        menu.delegate = self
-        menu.autoenablesItems = false  // rows have no action but must not look disabled
-        item.menu = menu
+        item.button?.target = self
+        item.button?.action = #selector(togglePanel)
+        item.button?.setAccessibilityLabel("oynky")
+        item.button?.wantsLayer = true
+
+        popover.behavior = .transient
+        popover.delegate = self
+        popover.appearance = NSAppearance(named: .darkAqua)  // dark first, like the Papaye mockup
+        let host = NSHostingController(rootView: PanelView(model: panel))
+        host.sizingOptions = .preferredContentSize
+        popover.contentViewController = host
+        panel.changeSpan = { [weak self] span in self?.panel.span = span; self?.drawCurve() }
+        panel.changeSort = { [weak self] sort in self?.panel.sort = sort; self?.render() }
+        panel.toggleOpenAtLogin = { [weak self] in self?.toggleOpenAtLogin() }
+        panel.ignore = { [weak self] app in self?.setIgnored(app, true) }
+        panel.unignore = { [weak self] app in self?.setIgnored(app, false) }
 
         recent = history.records(since: Date(timeIntervalSinceNow: -Self.window))
         if let path = NSWorkspace.shared.frontmostApplication?.executableURL?.path { front[appName(path: path)] = Date() }
@@ -83,21 +107,26 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let minute = monitor.add(snapshot(after: monitor.last)) {
             let now = Date()
             do { try history.append(minute, at: now) } catch { NSLog("oynky: history: \(error)") }
-            recent = recent.filter { $0.time > now - Self.window } + minute.filter(History.worthKeeping).map { Record(time: now, app: $0) }
+            let kept = minute.filter(History.worthKeeping).map { Record(time: now, app: $0) }
+            recent = recent.filter { $0.time > now - Self.window } + kept
+            if panelOpen {
+                lastDay = lastDay.filter { $0.time > now - 86400 } + kept
+                drawCurve()
+            }
             judge()
             readBattery()
         }
-        if menuOpen { fill() }
+        if panelOpen { render() }
         schedule()
     }
 
-    /// Every second while the menu is open, every 5 s on mains power, every 15 s on battery.
+    /// Every 2 s while the panel is open (every second cost ~2.5 % of a core), every 5 s on mains power, every 15 s on battery.
     func schedule() {
         timer?.invalidate()
-        let interval: TimeInterval = menuOpen ? 1 : onBattery() ? 15 : 5
+        let interval: TimeInterval = panelOpen ? 2 : onBattery() ? 15 : 5
         let next = Timer(timeInterval: interval, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.sample() } }
         next.tolerance = interval / 5  // lets macOS wake us together with other timers
-        RunLoop.main.add(next, forMode: .common)  // .common: keeps firing while the menu is open
+        RunLoop.main.add(next, forMode: .common)  // .common: keeps firing while the panel tracks the mouse
         timer = next
     }
 
@@ -125,7 +154,8 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         installed = installs(since: since)
         // Newest first: keep the latest report of each app and kind, macOS repeats them.
         var seen = Set<String>()
-        flagged = reports(since: since).filter { !$0.apple && seen.insert($0.name + "\t" + $0.event).inserted }
+        flagged = reports(since: since).filter { !$0.apple && !ignored.contains($0.name) && seen.insert($0.name + "\t" + $0.event).inserted }
+        installed.removeAll { ignored.contains($0.name) }
         updateIcon()
         tell()
     }
@@ -136,20 +166,121 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let path = NSWorkspace.shared.frontmostApplication?.executableURL?.path { inUse.insert(appName(path: path)) }
         // What an app in use launched is in use too: a build or `node` running in the terminal you are typing in.
         if let last = monitor.last { inUse.formUnion(launchers(in: last).filter { inUse.contains($0.value) }.keys) }
-        hogs = backgroundHogs(recent, inUse: inUse, now: now)
-        climbs = memoryClimbs(recent, now: now)
+        hogs = backgroundHogs(recent, inUse: inUse, now: now).filter { !ignored.contains($0.name) }
+        climbs = memoryClimbs(recent, now: now).filter { !ignored.contains($0.name) }
         updateIcon()
         tell()
     }
 
-    /// Placeholder symbols until the real design: the needle goes up when something is worth a look.
+    /// Every finding, worded once for both the panel and the notifications. `notify` is false
+    /// for what the panel lists but must not ring: old macOS reports, installs that left nothing running.
+    /// `detailed` adds the grey explanation line: the panel only, as it reads signatures.
+    func findings(detailed: Bool = true) -> [(finding: PanelModel.Finding, notify: Bool)] {
+        let now = Date()
+        let about = { (name: String) in detailed ? self.about(name) : "" }
+        var list: [(PanelModel.Finding, Bool)] = []
+        for app in ranked(hogs, by: .cpu) {
+            let body = tr("\(percent(app.cpu)) CPU on average for 30 minutes, while you were not using it.",
+                          "\(percent(app.cpu)) de CPU en moyenne depuis 30 minutes, sans que vous l'utilisiez.")
+            list.append((.init(id: "hog:\(app.name)", app: app.name, kind: .hog,
+                               title: tr("\(app.name) is busy in the background", "\(app.name) travaille en arrière-plan"),
+                               detail: tr("\(percent(app.cpu)) CPU for 30 min", "\(percent(app.cpu)) de CPU depuis 30 min") + about(app.name),
+                               tip: body), true))
+        }
+        for climb in climbs {
+            list.append((.init(id: "climb:\(climb.name)", app: climb.name, kind: .climb,
+                               title: tr("\(climb.name)'s memory keeps growing", "La mémoire de \(climb.name) ne redescend pas"),
+                               detail: tr("\(bytes(climb.from)) → \(bytes(climb.to)) in 6 h", "\(bytes(climb.from)) → \(bytes(climb.to)) en 6 h") + about(climb.name),
+                               tip: tr("From \(bytes(climb.from)) to \(bytes(climb.to)) in 6 hours, never coming back down.",
+                                       "De \(bytes(climb.from)) à \(bytes(climb.to)) en 6 heures, sans jamais redescendre.")), true))
+        }
+        for report in flagged {
+            list.append((.init(id: "report:\(report.name):\(report.event)", app: report.name, kind: .report,
+                               title: tr("macOS flagged \(report.name)", "macOS a signalé \(report.name)"),
+                               detail: event(report.event) + " · " + ago(report.date),
+                               tip: report.detail), report.date > now - 86400))  // a first launch must not dig up the whole week
+        }
+        for install in installed {
+            let use = sinceInstall[install.name]
+            let running = monitor.last.map { longLived($0, app: install.name) } ?? 0
+            var detail = tr("Installed", "Installée") + " " + ago(install.added)
+            if let use { detail += " · " + percent(use.cpu) }
+            var tip = detail
+            if install.kind == .daemon { tip += tr(". Runs as root: not measured.", ". Tourne en root : non mesurée.") }
+            if running > 0 { tip += tr(". \(running) processes running for over an hour.", ". \(running) processus actifs depuis plus d'une heure.") }
+            let finding = PanelModel.Finding(id: "install:\(install.name)", app: install.name, kind: .install,
+                                             title: running > 0 ? tr("\(install.name) keeps running", "\(install.name) tourne en permanence") : install.name,
+                                             detail: detail, tip: tip)
+            list.append((finding, running > 0))
+        }
+        return list
+    }
+
+    func setIgnored(_ app: String, _ on: Bool) {
+        if on { ignored.insert(app) } else { ignored.remove(app) }
+        UserDefaults.standard.set(ignored.sorted(), forKey: Self.ignoredKey)
+        readClues()
+        judge()
+        if panelOpen { render() }
+    }
+
+    // MARK: week
+
+    /// Monday 00:00 (or the locale's first day) of the week holding `date`.
+    func weekStart(_ date: Date) -> Date {
+        Calendar.current.dateInterval(of: .weekOfYear, for: date)!.start
+    }
+
+    /// The week from `from` to `to` in words, for the panel and the Monday notification.
+    /// CPU as a share of the whole Mac, like the panel's figure; apps as a share of the third-party total.
+    func describe(from: Date, to: Date) -> (title: String, lines: [String])? {
+        let w = OynkyCore.week(history.records(since: from - Self.week), from: from, to: to)
+        guard w.minutes >= 60 else { return nil }  // an hour at least, or the averages mean nothing
+        let cores = Double(ProcessInfo.processInfo.activeProcessorCount)
+        let mac = { (cpu: Double) in percent(cpu / cores) }
+        var lines = [tr("Third-party apps: \(mac(w.cpu)) of the Mac on average", "Apps tierces : \(mac(w.cpu)) du Mac en moyenne")
+            + (w.previous.map { tr(" (week before: \(mac($0)))", " (semaine d'avant : \(mac($0)))") } ?? "")]
+        if !w.top.isEmpty {
+            lines.append(w.top.map { "\($0.name) \(Int(($0.share * 100).rounded())) %" }.joined(separator: " · "))
+        }
+        var changes: [String] = []
+        if !w.newcomers.isEmpty { changes.append(tr("New: ", "Nouvelles : ") + w.newcomers.prefix(3).joined(separator: ", ")) }
+        if !w.risers.isEmpty {
+            changes.append(tr("Up: ", "En hausse : ") + w.risers.prefix(3).map { "\($0.name) ×\(Int(($0.after / $0.before).rounded()))" }.joined(separator: ", "))
+        }
+        if !changes.isEmpty { lines.append(changes.joined(separator: " · ")) }
+        let installs = installed.filter { $0.added >= from && $0.added < to }.count
+        let reports = flagged.filter { $0.date >= from && $0.date < to }.count
+        let events = [installs == 0 ? nil : installs == 1 ? tr("1 install", "1 installation") : tr("\(installs) installs", "\(installs) installations"),
+                      reports == 0 ? nil : reports == 1 ? tr("1 macOS report", "1 rapport de macOS") : tr("\(reports) macOS reports", "\(reports) rapports de macOS")]
+            .compactMap { $0 }
+        if !events.isEmpty { lines.append(events.joined(separator: " · ")) }
+        return (tr("Your week", "Votre semaine"), lines)
+    }
+
+    func about(_ name: String) -> String {
+        explain(name).line.map { " · " + $0 } ?? ""
+    }
+
+    /// Two states only: still and colorless while nothing is found, teal and swaying on a finding.
     func updateIcon() {
         let fresh = flagged.contains { $0.date > Date(timeIntervalSinceNow: -86400) }
         let alert = !hogs.isEmpty || !climbs.isEmpty || fresh
         // Only on a change: every new image makes menu bar managers (Thaw, Bartender) query the item again.
-        guard alert != alerting || item.button?.image == nil else { return }
+        guard alert != alerting, let button = item.button else { return }
         alerting = alert
-        item.button?.image = NSImage(systemSymbolName: alert ? "gauge.with.dots.needle.67percent" : "gauge.with.dots.needle.33percent", accessibilityDescription: "oynky")
+        sway?.removeFromSuperlayer()
+        sway = nil
+        if alert {
+            // An empty image of the same size keeps the button's layout; the layer draws the feather.
+            button.image = NSImage(size: Feather.size)
+            let layer = Feather.swayingLayer(in: button.bounds, scale: button.window?.backingScaleFactor ?? 2)
+            button.layer?.addSublayer(layer)
+            sway = layer
+        } else {
+            button.image = Feather.image(color: .black, template: true)
+        }
+        button.toolTip = alert ? tr("oynky: something is worth a look", "oynky : quelque chose mérite un coup d'œil") : "oynky"
     }
 
     /// The Mac's usual draw on battery, averaged over the minutes it ran on battery: what turns
@@ -161,15 +292,28 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         UserDefaults.standard.set(usual.map { $0 * 0.95 + draw * 0.05 } ?? draw, forKey: Self.drawKey)
     }
 
-    // MARK: menu
+    // MARK: panel
 
-    func menuWillOpen(_: NSMenu) {
-        menuOpen = true
+    @objc func togglePanel() {
+        // A transient popover closes on the mouse-down of the very click that then reaches here:
+        // without this, a click on the icon to close the panel would open it again.
+        guard !popover.isShown, Date().timeIntervalSince(closedAt) > 0.3 else {
+            popover.performClose(nil)
+            return
+        }
+        guard let button = item.button else { return }
+        prepare()
+        NSApp.activate()  // so the panel gets the mouse and closes on a click elsewhere
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    }
+
+    func prepare() {
+        panelOpen = true
         let now = Date()
-        lastHour = summary(recent.filter { $0.time > now - 3600 })
         // ponytail: reads up to 7 days of history on each open; cache it if opening ever feels slow.
         let records = history.records(since: min(now - 86400, installed.map(\.added).min() ?? now))
-        day = energy(records.filter { $0.time > now - 86400 })
+        lastDay = records.filter { $0.time > now - 86400 }
+        day = energy(lastDay)
         sinceInstall = [:]
         for install in installed {
             sinceInstall[install.name] = summary(records.filter { $0.time >= install.added }).first { $0.name == install.name }
@@ -179,85 +323,86 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
             launchedBy = launchers(in: last)
         }
         if services.isEmpty { services = launchServices() }  // ~40 ms for ~850 plists, once
-        fill()
+        if weekCache.map({ now.timeIntervalSince($0.at) > 15 * 60 }) ?? true {
+            let since = weekStart(now)
+            let day = since.formatted(.dateTime.weekday(.wide).locale(Locale(identifier: french ? "fr" : "en")))
+            weekCache = describe(from: since, to: now + 1).map { (now, (tr("This week so far · since \(day)", "Semaine en cours · depuis \(day)"), $0.lines)) }
+        }
+        drawCurve()
+        render()
         schedule()
     }
 
-    func menuDidClose(_: NSMenu) {
-        menuOpen = false
+    func popoverDidClose(_: Notification) {
+        closedAt = Date()
+        panelOpen = false
+        lastDay = []
         schedule()
     }
 
-    func fill() {
-        menu.removeAllItems()
-
-        if hogs.isEmpty && climbs.isEmpty && flagged.isEmpty {
-            menu.addItem(withTitle: tr("Nothing suspicious", "Rien de suspect"), action: nil, keyEquivalent: "").isEnabled = false
+    func drawCurve() {
+        let now = Date()
+        switch panel.span {
+        case .hour: panel.curve = thirdPartyCurve(recent, since: now - 3600, now: now)
+        case .day: panel.curve = thirdPartyCurve(lastDay, since: now - 86400, now: now, bucket: 300)
+        // ponytail: reads the week's files on each click; keep them in memory if it ever feels slow.
+        case .week: panel.curve = thirdPartyCurve(history.records(since: now - Self.week), since: now - Self.week, now: now, bucket: 3600)
         }
-        section(tr("Busy in the background", "Actives en arrière-plan"), ranked(hogs, by: .cpu).map { ($0.name, [percent($0.cpu), milliwatts($0.watts)], nil) })
-        section(tr("Memory keeps growing", "Mémoire qui ne redescend pas"), climbs.map { ($0.name, ["", "\(bytes($0.from)) → \(bytes($0.to))"], nil) })
-        section(tr("Flagged by macOS", "Signalées par macOS"), flagged.map { report in
-            (report.name, ["", event(report.event)], "\(ago(report.date)): \(report.detail)")
-        })
-        section(tr("Installed recently", "Installées récemment"), installed.map { install in
-            let use = sinceInstall[install.name]
-            let running = monitor.last.map { longLived($0, app: install.name) } ?? 0
-            var note = tr("Installed", "Installée") + " " + ago(install.added)
-            if install.kind == .daemon { note += tr(". Runs as root: not measured.", ". Tourne en root : non mesurée.") }
-            if running > 0 { note += tr(". \(running) processes running for over an hour.", ". \(running) processus actifs depuis plus d'une heure.") }
-            return (install.name, [percent(use?.cpu ?? 0), milliwatts(use?.watts ?? 0)], note)
-        })
+    }
 
-        if monitor.live.isEmpty {
-            menu.addItem(withTitle: tr("Measuring…", "Mesure en cours…"), action: nil, keyEquivalent: "").isEnabled = false
-        } else {
-            section(tr("Now", "En ce moment"), ranked(monitor.live, by: .cpu).map { ($0.name, [percent($0.cpu), milliwatts($0.watts)], nil) })
-            section(tr("Memory", "Mémoire"), ranked(monitor.live, by: .memory).map { ($0.name, ["", bytes($0.memory)], nil) })
+    func render() {
+        let now = Date()
+        panel.now = monitor.last == nil || monitor.live.isEmpty ? nil : monitor.live.filter { !$0.apple }.map(\.cpu).reduce(0, +)
+        let list = findings()
+        panel.findings = list.filter(\.notify).map(\.finding)
+        panel.watching = panel.findings.count
+        let quiet = list.filter { !$0.notify }.map(\.finding)
+        let reports = quiet.filter { $0.kind == .report }.count, installs = quiet.count - reports
+        let parts = [reports == 0 ? nil : reports == 1 ? tr("1 macOS report", "1 rapport de macOS") : tr("\(reports) macOS reports", "\(reports) rapports de macOS"),
+                     installs == 0 ? nil : installs == 1 ? tr("1 install", "1 installation") : tr("\(installs) installs", "\(installs) installations")].compactMap { $0 }
+        panel.quiet = parts.isEmpty ? nil : tr("Also this week: ", "Aussi cette semaine : ") + parts.joined(separator: " · ")
+        panel.quietTip = quiet.map { "\($0.title): \($0.detail)" }.joined(separator: "\n")
+        panel.ignored = ignored.sorted()
+        panel.week = weekCache?.text
+        panel.rows = ranked(monitor.live, by: panel.sort).prefix(5).map { app in
+            let about = explain(app.name)
+            let value = switch panel.sort {
+            case .cpu: percent(app.cpu)
+            case .energy: milliwatts(app.watts)
+            case .memory: bytes(app.memory)
+            }
+            let spark = appCurve(recent, app: app.name, since: now - 3600, now: now).map(\.cpu)
+            let tip = [about.tip, tr("Curve: CPU over the last hour.", "Courbe : CPU sur la dernière heure.")].compactMap { $0 }.joined(separator: "\n\n")
+            return PanelModel.Row(name: app.name, about: about.line, tip: tip, value: value, spark: spark, icon: icon(app.name))
         }
-        section(tr("Last hour", "Dernière heure"), ranked(lastHour, by: .cpu).map { ($0.name, [percent($0.cpu), milliwatts($0.watts)], nil) })
         if let battery {
+            let shares = day.mapValues { $0 / battery.capacity }.sorted { $0.value > $1.value }
+            var slices = shares.prefix(3).map { PanelModel.Slice(name: $0.key, share: $0.value) }
+            let others = shares.dropFirst(3).map(\.value).reduce(0, +)
+            if others > 0 { slices.append(.init(name: tr("others", "autres"), share: others)) }
+            panel.battery = slices
             let draw = UserDefaults.standard.object(forKey: Self.drawKey) as? Double
-            let tip = draw.map { tr("Minutes at the Mac's usual draw on battery, \(String(format: "%.1f", $0)) W.",
-                                    "Minutes au rythme habituel du Mac sur batterie, \(String(format: "%.1f", $0)) W.") }
+            panel.batteryMinutes = draw.map { minutes(day.values.reduce(0, +) / $0) }
+            panel.batteryTip = draw.map { tr("Minutes at the Mac's usual draw on battery, \(String(format: "%.1f", $0)) W.",
+                                             "Minutes au rythme habituel du Mac sur batterie, \(String(format: "%.1f", $0)) W.") }
                 ?? tr("Minutes appear once the Mac has run on battery.", "Les minutes apparaissent quand le Mac a tourné sur batterie.")
-            section(tr("Battery, last 24 hours", "Batterie, dernières 24 heures"), day.sorted { $0.value > $1.value }.map { name, wh in
-                (name, [charge(wh / battery.capacity), draw.map { minutes(wh / $0) } ?? ""], tip)
-            })
         }
-
-        menu.addItem(.separator())
-        // Login items need a real .app: hidden under `swift run`.
-        if Bundle.main.bundleIdentifier != nil {
-            let login = menu.addItem(withTitle: tr("Open at Login", "Ouvrir à la connexion"), action: #selector(toggleOpenAtLogin), keyEquivalent: "")
-            login.target = self
-            login.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        }
-        menu.addItem(withTitle: tr("Quit oynky", "Quitter oynky"), action: #selector(quit), keyEquivalent: "q").target = self
+        panel.openAtLogin = Bundle.main.bundleIdentifier == nil ? nil : SMAppService.mainApp.status == .enabled
     }
 
-    /// A header and up to 5 rows: the name, then values right-aligned in two columns. Nothing when empty.
-    func section(_ title: String, _ rows: [(name: String, values: [String], tip: String?)]) {
-        guard !rows.isEmpty else { return }
-        menu.addItem(.sectionHeader(title: title))
-        let style = NSMutableParagraphStyle()
-        style.tabStops = [NSTextTab(textAlignment: .right, location: 250), NSTextTab(textAlignment: .right, location: 330)]
-        let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
-        let small: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize), .foregroundColor: NSColor.secondaryLabelColor]
-        for row in rows.prefix(5) {
-            let item = NSMenuItem()
-            let text = NSMutableAttributedString(string: ([String(row.name.prefix(28))] + row.values).joined(separator: "\t"),
-                                                 attributes: [.paragraphStyle: style, .font: font])
-            let about = explain(row.name)
-            if let line = about.line { text.append(NSAttributedString(string: "\n" + line, attributes: small)) }
-            item.attributedTitle = text
-            item.toolTip = [row.tip, about.tip].compactMap { $0 }.joined(separator: "\n\n")
-            menu.addItem(item)
-        }
+    /// The app's own icon when it lives in a bundle, read once.
+    func icon(_ name: String) -> NSImage? {
+        if let known = icons[name] { return known }
+        let path = groups[name]?.first?.path
+        let bundle = path.flatMap { path in path.firstRange(of: ".app/").map { String(path[..<$0.lowerBound]) + ".app" } }
+        let image = bundle.map { NSWorkspace.shared.icon(forFile: $0) }
+        if path != nil { icons[name] = image }
+        return image
     }
 
     /// The grey line under a name and the details for its tooltip: what it is, what it runs,
     /// who signed it, where it comes from, how it starts. Cached per app: the signature and the
-    /// download log are the costly parts, and the menu refills every second.
+    /// download log are the costly parts, and the panel refreshes every 2 s.
     func explain(_ name: String) -> (line: String?, tip: String?) {
         let procs = groups[name] ?? []
         if let known = explained[name], procs.isEmpty || known.live { return (known.line, known.tip) }
@@ -321,38 +466,35 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return path.hasPrefix(home) ? "~" + path.dropFirst(home.count) : path
     }
 
-    /// Share of a full charge: "4 %", "0.3 %".
-    func charge(_ share: Double) -> String {
-        String(format: share < 0.01 ? "%.1f %%" : "%.0f %%", share * 100)
-    }
-
-    /// "25 min", "1 h 10".
-    func minutes(_ hours: Double) -> String {
-        let total = Int((hours * 60).rounded())
-        return total < 60 ? "\(total) min" : String(format: "%d h %02d", total / 60, total % 60)
-    }
-
-    func ago(_ date: Date) -> String {
-        let relative = RelativeDateTimeFormatter()
-        relative.locale = Locale(identifier: french ? "fr" : "en")
-        return relative.localizedString(for: date, relativeTo: Date())
-    }
-
     func event(_ name: String) -> String {
         guard french else { return name }
         return ["disk writes": "écritures disque", "cpu usage": "CPU", "wakeups": "réveils"][name] ?? name
     }
 
-    @objc func toggleOpenAtLogin() {
+    func toggleOpenAtLogin() {
         let service = SMAppService.mainApp
         do {
             if service.status == .enabled { try service.unregister() } else { try service.register() }
         } catch {
             NSLog("oynky: open at login: \(error)")
         }
+        render()
     }
+}
 
-    @objc func quit() {
-        NSApp.terminate(nil)
-    }
+/// Share of a full charge: "4 %", "0.3 %".
+func charge(_ share: Double) -> String {
+    String(format: share < 0.01 ? "%.1f %%" : "%.0f %%", locale: .current, share * 100)
+}
+
+/// "25 min", "1 h 10".
+func minutes(_ hours: Double) -> String {
+    let total = Int((hours * 60).rounded())
+    return total < 60 ? "\(total) min" : String(format: "%d h %02d", total / 60, total % 60)
+}
+
+func ago(_ date: Date) -> String {
+    let relative = RelativeDateTimeFormatter()
+    relative.locale = Locale(identifier: french ? "fr" : "en")
+    return relative.localizedString(for: date, relativeTo: Date())
 }

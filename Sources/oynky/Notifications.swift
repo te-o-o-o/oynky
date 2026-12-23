@@ -2,15 +2,20 @@ import AppKit
 import OynkyCore
 @preconcurrency import UserNotifications
 
-/// Speaks only when a finding is new, at most once a day per finding. Silent under `swift run`:
-/// notifications need a real .app (no bundle, no notification center).
+/// Speaks only when a finding is new, at most once a day per finding, and all the new ones of a
+/// minute in one notification. Once a week, the week before in a few lines. Silent under
+/// `swift run`: notifications need a real .app (no bundle, no notification center).
 extension MenuBar: UNUserNotificationCenterDelegate {
     static let toldKey = "told"
+    static let weekKey = "weekTold"
 
     func setUpNotifications() {
         guard Bundle.main.bundleIdentifier != nil else { return }
         let center = UNUserNotificationCenter.current()
         center.delegate = self
+        // Only a notification about one app can offer to ignore it.
+        let ignore = UNNotificationAction(identifier: "ignore", title: tr("Ignore this app", "Ignorer cette app"))
+        center.setNotificationCategories([UNNotificationCategory(identifier: "app", actions: [ignore], intentIdentifiers: [])])
         center.requestAuthorization(options: [.alert]) { _, error in
             if let error { NSLog("oynky: notifications: \(error)") }
         }
@@ -19,49 +24,48 @@ extension MenuBar: UNUserNotificationCenterDelegate {
     func tell() {
         guard Bundle.main.bundleIdentifier != nil else { return }
         let now = Date()
-        var news: [String: (title: String, body: String)] = [:]
-        for app in hogs {
-            news["hog:\(app.name)"] = (
-                tr("\(app.name) is busy in the background", "\(app.name) travaille en arrière-plan"),
-                tr("\(percent(app.cpu)) CPU on average for 30 minutes, while you were not using it.",
-                   "\(percent(app.cpu)) de CPU en moyenne depuis 30 minutes, sans que vous l'utilisiez.")
-            )
-        }
-        for climb in climbs {
-            news["climb:\(climb.name)"] = (
-                tr("\(climb.name)'s memory keeps growing", "La mémoire de \(climb.name) ne redescend pas"),
-                tr("From \(bytes(climb.from)) to \(bytes(climb.to)) in 6 hours, never coming back down.",
-                   "De \(bytes(climb.from)) à \(bytes(climb.to)) en 6 heures, sans jamais redescendre.")
-            )
-        }
-        // Only reports from the last day: a first launch must not dig up the whole week.
-        for report in flagged where report.date > now - 86400 {
-            news["report:\(report.name):\(report.event)"] = (tr("macOS flagged \(report.name)", "macOS a signalé \(report.name)"), report.detail)
-        }
-        for install in installed {
-            let running = monitor.last.map { longLived($0, app: install.name) } ?? 0
-            guard running > 0 else { continue }
-            news["install:\(install.name)"] = (
-                tr("\(install.name) keeps running", "\(install.name) tourne en permanence"),
-                tr("Installed \(ago(install.added)), \(running) of its processes have been running for over an hour.",
-                   "Installée \(ago(install.added)), \(running) de ses processus tournent depuis plus d'une heure.")
-            )
-        }
-
+        let news = Dictionary(findings(detailed: false).filter(\.notify).map { ($0.finding.id, $0.finding) }, uniquingKeysWith: { first, _ in first })
         var told = UserDefaults.standard.dictionary(forKey: Self.toldKey) as? [String: Date] ?? [:]
-        for key in due(Array(news.keys), told: told, now: now) {
+        let fresh = due(Array(news.keys), told: told, now: now).compactMap { news[$0] }.sorted { $0.id < $1.id }
+        if let first = fresh.first {
             let content = UNMutableNotificationContent()
-            content.title = news[key]!.title
-            content.body = news[key]!.body
-            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: key, content: content, trigger: nil))
-            told[key] = now
+            content.threadIdentifier = "findings"
+            if fresh.count == 1 {
+                content.title = first.title
+                content.body = first.tip
+                content.categoryIdentifier = "app"
+                content.userInfo = ["app": first.app]
+            } else {
+                content.title = tr("\(fresh.count) things worth a look", "\(fresh.count) choses à regarder")
+                content.body = fresh.map(\.title).joined(separator: "\n")
+            }
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "findings:\(now.timeIntervalSince1970)", content: content, trigger: nil))
+            for finding in fresh { told[finding.id] = now }
         }
         // Forget what is long past, so the stored list stays small.
         UserDefaults.standard.set(told.filter { now.timeIntervalSince($0.value) < 7 * 86400 }, forKey: Self.toldKey)
+        tellWeek(now: now)
     }
 
-    /// A click on a notification opens the menu, where the finding is.
-    nonisolated func userNotificationCenter(_: UNUserNotificationCenter, didReceive _: UNNotificationResponse) async {
-        await MainActor.run { item.button?.performClick(nil) }
+    /// The week before, once a week, from Monday 9:00: a Mac asleep on Monday hears it later.
+    func tellWeek(now: Date) {
+        let start = weekStart(now)
+        guard now >= start + 9 * 3600, (UserDefaults.standard.object(forKey: Self.weekKey) as? Date).map({ $0 < start }) ?? true else { return }
+        UserDefaults.standard.set(start, forKey: Self.weekKey)
+        guard let text = describe(from: start - Self.week, to: start) else { return }
+        let content = UNMutableNotificationContent()
+        content.threadIdentifier = "week"
+        content.title = text.title
+        content.body = text.lines.joined(separator: "\n")
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "week:\(start.timeIntervalSince1970)", content: content, trigger: nil))
+    }
+
+    /// "Ignore this app" ignores it; any other click opens the panel, where the findings are.
+    nonisolated func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let action = response.actionIdentifier
+        let app = response.notification.request.content.userInfo["app"] as? String
+        await MainActor.run {
+            if action == "ignore", let app { setIgnored(app, true) } else if !popover.isShown { togglePanel() }
+        }
     }
 }
