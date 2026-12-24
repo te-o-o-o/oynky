@@ -371,7 +371,7 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             case .energy: milliwatts(app.watts)
             case .memory: bytes(app.memory)
             }
-            let spark = appCurve(recent, app: app.name, since: now - 3600, now: now).map(\.cpu)
+            let spark = appCurve(recent, app: app.name, since: now - 3600, now: now).map(\.value)
             let tip = [about.tip, tr("Curve: CPU over the last hour.", "Courbe : CPU sur la dernière heure.")].compactMap { $0 }.joined(separator: "\n\n")
             return PanelModel.Row(name: app.name, about: about.line, tip: tip, value: value, spark: spark, icon: icon(app.name))
         }

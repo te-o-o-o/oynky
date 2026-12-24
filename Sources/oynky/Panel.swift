@@ -144,7 +144,7 @@ struct PanelView: View {
                 .font(.caption).foregroundStyle(.secondary)
             // The whole Mac, not one core: 110 % of one core on 12 cores reads as 9 %.
             Text(model.hoveredGap != nil ? tr("asleep", "en veille")
-                : (hovered?.cpu ?? model.now).map { percent($0 / Double(ProcessInfo.processInfo.activeProcessorCount)) } ?? "–")
+                : (hovered?.value ?? model.now).map { percent($0 / Double(ProcessInfo.processInfo.activeProcessorCount)) } ?? "–")
                 .font(.system(size: 44, weight: .semibold)).tracking(-1.5)
                 .foregroundStyle(model.hoveredGap != nil ? Color.secondary : accent)
             Text(summaryLine).font(.caption).foregroundStyle(.secondary)
@@ -285,20 +285,20 @@ struct CurveView: View {
     var step: TimeInterval { zip(model.curve, model.curve.dropFirst()).map { $1.time.timeIntervalSince($0.time) }.min() ?? 60 }
 
     var body: some View {
-        let top = max(model.curve.map(\.cpu).max() ?? 0, 10) * 1.15
+        let top = max(model.curve.map(\.value).max() ?? 0, 10) * 1.15
         return Chart {
             ForEach(segments, id: \.point.time) { item in
-                AreaMark(x: .value("time", item.point.time), y: .value("cpu", item.point.cpu), series: .value("segment", item.segment))
+                AreaMark(x: .value("time", item.point.time), y: .value("cpu", item.point.value), series: .value("segment", item.segment))
                     .foregroundStyle(LinearGradient(colors: [accent.opacity(0.35), accent.opacity(0)], startPoint: .top, endPoint: .bottom))
                     .interpolationMethod(.monotone)
-                LineMark(x: .value("time", item.point.time), y: .value("cpu", item.point.cpu), series: .value("segment", item.segment))
+                LineMark(x: .value("time", item.point.time), y: .value("cpu", item.point.value), series: .value("segment", item.segment))
                     .foregroundStyle(accent)
                     .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                     .interpolationMethod(.monotone)
             }
             // A measured bucket alone between two holes draws no line: show it as a dot.
             ForEach(lone, id: \.time) { point in
-                PointMark(x: .value("time", point.time), y: .value("cpu", point.cpu)).foregroundStyle(accent).symbolSize(18)
+                PointMark(x: .value("time", point.time), y: .value("cpu", point.value)).foregroundStyle(accent).symbolSize(18)
             }
             ForEach(Array(gaps.enumerated()), id: \.offset) { i, gap in
                 RectangleMark(xStart: .value("time", gap.from.time), xEnd: .value("time", gap.to.time))
@@ -310,14 +310,14 @@ struct CurveView: View {
                         }
                     }
                 ForEach([gap.from, gap.to], id: \.time) { point in
-                    LineMark(x: .value("time", point.time), y: .value("cpu", point.cpu), series: .value("segment", "g\(i)"))
+                    LineMark(x: .value("time", point.time), y: .value("cpu", point.value), series: .value("segment", "g\(i)"))
                         .foregroundStyle(.white.opacity(0.35))
                         .lineStyle(StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [3, 4]))
                 }
             }
             if let hovered {
                 RuleMark(x: .value("time", hovered.time)).foregroundStyle(.white.opacity(0.35)).lineStyle(StrokeStyle(lineWidth: 1))
-                PointMark(x: .value("time", hovered.time), y: .value("cpu", hovered.cpu))
+                PointMark(x: .value("time", hovered.time), y: .value("cpu", hovered.value))
                     .symbol { Circle().strokeBorder(accent, lineWidth: 2.5).background(Circle().fill(Color(white: 0.14))).frame(width: 10, height: 10) }
             }
         }
