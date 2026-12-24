@@ -1,7 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// The system's own greys, so the panel sits among the other menu bar panels, and one color of ours, vermilion, kept for what is worth a look.
+/// The system's own greys, so the panel sits among the other menu bar panels, and two colors of ours: sage for the measure itself (the figure and its curve),
+/// vermilion only for what is worth a look.
 enum Theme {
     static let alert = adaptive(0xD93A26, 0xFF6F5C)
 
@@ -13,6 +14,7 @@ enum Theme {
     static let fill = Color(nsColor: .tertiarySystemFill)
     static let tile = Color(nsColor: .secondarySystemFill)
     static let curve = Color(nsColor: .secondaryLabelColor)
+    static let sage = Color(nsColor: adaptive(0x276F50, 0x6FCF9F))
     static let mark = Color(nsColor: alert)
     /// Vermilion for text: a step further from the background than the marks.
     static let warning = Color(nsColor: adaptive(0xBE2E1C, 0xFF8D7D))

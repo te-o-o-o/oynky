@@ -572,7 +572,7 @@ struct FigureView: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 1) {
             Text(model.hoveredGap != nil ? "–" : (model.hovered?.value ?? model.now).map(share) ?? "–")
-                .font(.system(size: 20, weight: .semibold))
+                .font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.sage)
             Text(caption).font(.system(size: 12)).foregroundStyle(Theme.dim)
         }
         .lineLimit(1)
@@ -615,6 +615,9 @@ struct CurveView: View {
     var floor: Double
     /// Where to report the point under the mouse; nil draws a still curve.
     var hover: PanelModel?
+
+    /// The one curve to read at a glance has color and a body; the small ones stay grey lines.
+    var color: Color { hover == nil ? Theme.curve : Theme.sage }
 
     struct Piece: Identifiable {
         var id: String { "\(segment) \(point.time.timeIntervalSince1970)" }
@@ -659,26 +662,25 @@ struct CurveView: View {
             if let alertFrom, alertFrom > start {
                 RuleMark(x: .value("time", alertFrom)).foregroundStyle(Theme.mark).lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
             }
-            // The one curve to read at a glance gets a body; the small ones stay lines.
             if hover != nil {
                 ForEach(pieces) { piece in
                     AreaMark(x: .value("time", piece.point.time), y: .value("value", piece.point.value), series: .value("segment", piece.segment))
-                        .foregroundStyle(Theme.tile.opacity(0.6))
+                        .foregroundStyle(color.opacity(0.18))
                 }
             }
             ForEach(pieces) { piece in
                 LineMark(x: .value("time", piece.point.time), y: .value("value", piece.point.value), series: .value("segment", piece.segment))
-                    .foregroundStyle(piece.alert ? Theme.mark : Theme.curve)
+                    .foregroundStyle(piece.alert ? Theme.mark : color)
                     .lineStyle(StrokeStyle(lineWidth: piece.alert ? 2 : 1.6, lineCap: .round, lineJoin: .round))
             }
             ForEach(lone) { piece in
                 PointMark(x: .value("time", piece.point.time), y: .value("value", piece.point.value))
-                    .foregroundStyle(piece.alert ? Theme.mark : Theme.curve).symbolSize(12)
+                    .foregroundStyle(piece.alert ? Theme.mark : color).symbolSize(12)
             }
             ForEach(Array(gaps.enumerated()), id: \.offset) { i, gap in
                 ForEach([gap.from, gap.to], id: \.time) { point in
                     LineMark(x: .value("time", point.time), y: .value("value", point.value), series: .value("segment", -1 - i))
-                        .foregroundStyle(Theme.curve.opacity(0.6))
+                        .foregroundStyle(color.opacity(0.6))
                         .lineStyle(StrokeStyle(lineWidth: 1, lineCap: .round, dash: [2, 4]))
                 }
             }
