@@ -1,5 +1,5 @@
 import Foundation
-import OynkyCore
+@testable import OynkyCore
 import Testing
 
 /// One record per minute for `minutes` minutes up to `now`, from `app(minute)`.

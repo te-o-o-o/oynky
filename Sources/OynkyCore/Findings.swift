@@ -16,12 +16,6 @@ public struct Climb: Equatable, Sendable {
     public var name: String
     public var from: UInt64
     public var to: UInt64
-
-    public init(name: String, from: UInt64, to: UInt64) {
-        self.name = name
-        self.from = from
-        self.to = to
-    }
 }
 
 /// Third-party apps whose memory went up hour after hour without ever coming back down:

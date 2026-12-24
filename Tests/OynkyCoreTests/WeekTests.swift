@@ -1,5 +1,5 @@
 import Foundation
-import OynkyCore
+@testable import OynkyCore
 import Testing
 
 private func at(_ day: Double, _ name: String, _ cpu: Double, apple: Bool = false) -> Record {

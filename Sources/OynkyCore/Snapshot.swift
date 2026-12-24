@@ -37,13 +37,7 @@ public struct Snapshot: Sendable {
     public var time: UInt64
     public var procs: [Proc]
     /// Processes we may not read: other users' (root daemons) need oynky to run as root.
-    public var unreadable: Int
-
-    public init(time: UInt64, procs: [Proc], unreadable: Int = 0) {
-        self.time = time
-        self.procs = procs
-        self.unreadable = unreadable
-    }
+    public var unreadable = 0
 }
 
 /// rusage times are mach ticks, not nanoseconds: 1 tick = 125/3 ns on Apple Silicon, 1 ns on Intel.
