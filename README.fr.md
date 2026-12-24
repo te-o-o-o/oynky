@@ -1,5 +1,5 @@
 <h1 align="center">oynky</h1>
-<p align="center">Débusque les apps qui dévorent votre Mac en douce. Observe, ne tue jamais : un détective, pas un videur.</p>
+<p align="center">Débusque les apps qui dévorent votre Mac en douce. Observe, ne tue jamais de son propre chef : un détective, pas un videur.</p>
 <p align="center"><sub>pas encore publié · Swift · macOS · MIT</sub></p>
 <p align="center"><a href="#fonctionnalités">Fonctionnalités</a> · <a href="#installation">Installation</a> · <a href="#utilisation">Utilisation</a> · <a href="#développement">Développement</a> · <a href="README.md">English</a></p>
 
@@ -15,9 +15,10 @@ Le Moniteur d'activité dit combien. oynky dit qui, depuis quand, et si c'est no
 - **Coût en batterie** : la part d'une charge complète prise par chaque app sur les dernières 24 heures, et les minutes de batterie qu'elle coûte une fois que le Mac a tourné sur batterie.
 - **Notifications** : au plus une fois par jour et par constat, seulement quand il est nouveau, tous les nouveaux d'une minute en une seule. « Ignorer cette app » la fait taire pour de bon (annulable dans le panneau). Un clic ouvre le panneau.
 - **Votre semaine** : chaque lundi, la semaine passée en quelques lignes : le CPU des apps tierces face à la semaine d'avant, les apps derrière, les nouvelles, celles en hausse, les installations et les rapports de macOS. Le panneau montre la semaine en cours.
-- **Un panneau qui se lit, pas une liste à déchiffrer** : le CPU des apps tierces en une courbe sur la dernière heure, la journée ou la semaine (survolez-la pour n'importe quelle minute), les constats en cartes, puis les apps qui consomment le plus de CPU, d'énergie ou de mémoire en ce moment, chacune avec son icône et sa dernière heure en petit. Les helpers comptent avec leur app (les renderers de Chrome sont Chrome).
-- **Discret et léger** : une plume dans la barre des menus, immobile et sans couleur quand tout va bien, turquoise et qui se balance doucement quand quelque chose mérite un coup d'œil. Environ 0,1 % d'un cœur basse consommation, rien à régler.
-- **Lecture seule** : oynky lit ce que macOS suit déjà. Pas de root, pas de réseau, pas de helper ; il n'envoie aucun signal, ne ralentit rien, ne tue rien. Chaque explication vient du Mac lui-même (signatures, services de lancement, pages de manuel) ou d'un petit glossaire écrit à la main.
+- **Un panneau qui se lit, pas une liste à déchiffrer** : le nombre d'apps à surveiller et le CPU des apps tierces en une courbe sur la dernière heure, la journée ou la semaine (survolez-la pour n'importe quelle minute), puis chaque constat en une phrase, ce qui tourne en permanence sans se montrer (apps de la barre des menus, services, ce script oublié), puis les apps qui consomment le plus de CPU, d'énergie ou de mémoire en ce moment. Cliquez sur une ligne pour la déplier : ses processus selon ce qu'ils exécutent, et sa courbe passe au vermillon là où le problème a commencé. Clair ou sombre, comme votre Mac. Les helpers comptent avec leur app (les renderers de Chrome sont Chrome).
+- **Discret et léger** : trois barres dans la barre des menus, sans couleur et à niveau quand tout va bien, vermillon et montantes quand quelque chose mérite un coup d'œil. Environ 0,1 % d'un cœur basse consommation, rien à régler.
+- **Processus oubliés** : ceux dont le programme a quitté sans les fermer (les processus de calcul d'un script Python planté) sont listés à part, avec ce qu'ils exécutent, leur mémoire et leur dossier. **Nettoyer** leur demande de quitter, après confirmation.
+- **Rien sans vous** : oynky lit ce que macOS suit déjà. Pas de root, pas de réseau, pas de helper ; il n'arrête rien de lui-même, et les seuls processus qu'il peut arrêter sont les oubliés, quand vous le confirmez. Chaque explication vient du Mac lui-même (signatures, services de lancement, pages de manuel) ou d'un petit glossaire écrit à la main.
 
 **Pas encore** : l'icône de l'app.
 
@@ -32,11 +33,13 @@ cp -R .build/oynky.app /Applications/
 open /Applications/oynky.app
 ```
 
-Cliquez sur l'icône puis **Ouvrir à la connexion** pour la lancer avec la session. macOS demande une fois si oynky peut envoyer des notifications.
+Cliquez sur l'icône, puis sur les réglages en bas du panneau, et choisissez **Ouvrir à la connexion** pour la lancer avec la session. macOS demande une fois si oynky peut envoyer des notifications.
 
 ## Utilisation
 
-Cliquez sur la plume : la courbe, les constats, puis la vue en direct. Panneau ouvert, tout se met à jour toutes les 2 secondes ; survolez une carte ou une ligne pour le détail.
+Cliquez sur l'icône : la courbe, les constats, la vue en direct, la semaine et la batterie. Panneau ouvert, tout se met à jour toutes les 2 secondes ; cliquez sur une ligne pour sa courbe et son détail. Dans le panneau, le CPU est une part du Mac entier.
+
+`oynky --demo` ouvre le panneau avec des données d'exemple, sans rien mesurer ni écrire.
 
 Le même binaire est un outil en ligne de commande :
 

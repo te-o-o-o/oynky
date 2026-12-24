@@ -4,10 +4,13 @@
 
 ### Added
 
-- A panel instead of the plain menu: third-party CPU as a curve over 1 hour, 24 hours or 7 days (hover it for any minute), findings as cards, each app with its icon and its last hour drawn small, the battery share as a bar.
+- A panel instead of the plain menu: how many apps to watch and third-party CPU as a curve over 1 hour, 24 hours or 7 days (hover it for any minute), then each finding, what runs all the time out of sight, the busiest apps, the week and the battery, on lines that unfold. A finding's curve turns vermilion where the trouble began. Light or dark, like the system.
+- An unfolded app lists its processes by what they run, with their memory, start time, folder and PIDs, and says when the program that started them has quit and left them behind.
+- Processes left behind: the ones whose program quit without closing them, with a button to stop them, after a confirmation. Nothing else can be stopped from oynky, and nothing is without your click.
 - One notification for all the new findings of a minute, and "Ignore this app" to silence an app (undo it in the panel).
 - Your week, every Monday: the third-party CPU against the week before, the apps behind it, newcomers, apps on the rise, installs and macOS reports; the panel shows the week so far.
-- A feather in the menu bar: still and colorless while all is well, teal and slowly swaying when something is worth a look.
+- Three bars in the menu bar: colorless and level while all is well, vermilion and rising when something is worth a look.
+- `oynky --demo` shows the panel with sample data.
 - Under each process: what it does, who signed it and how it starts (launched by an app, or on its own), with when it runs and whether that is normal for macOS's usual suspects.
 - Programs with no author say where they come from: the script an interpreter runs, where the program lives (Homebrew, npm, a build or temporary folder), the folder it was started from, and the app that downloaded it.
 - Claude Code shows up as `claude`, all versions together, instead of its version number.
