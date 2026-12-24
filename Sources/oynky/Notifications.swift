@@ -55,7 +55,7 @@ extension MenuBar: UNUserNotificationCenterDelegate {
         guard let text = describe(from: start - Self.week, to: start) else { return }
         let content = UNMutableNotificationContent()
         content.threadIdentifier = "week"
-        content.title = text.title
+        content.title = tr("Your week", "Votre semaine")
         content.body = text.lines.joined(separator: "\n")
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "week:\(start.timeIntervalSince1970)", content: content, trigger: nil))
     }
