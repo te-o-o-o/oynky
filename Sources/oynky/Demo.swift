@@ -62,14 +62,16 @@ final class Demo: NSObject, NSApplicationDelegate {
             .init(id: "climb:Zen", app: "Zen", kind: .climb, title: tr("Zen's memory keeps growing", "La mémoire de Zen ne redescend pas"),
                   detail: tr("1.9 GB → 3.4 GB in 6 h", "1,9 Go → 3,4 Go en 6 h"), tip: "", why: tr("Web browser", "Navigateur web")),
         ].filter { !panel.ignored.contains($0.app) }
-        panel.running = [("Ollama", 640, 0.3), ("AltTab", 109, 0.1), ("Stats", 60, 0.3), ("Rectangle", 40, 0.02)]
-            .filter { !panel.ignored.contains($0.0) }.map { name, megabytes, use in
-                .init(id: "running:\(name)", app: name, kind: .install, title: name,
-                      detail: bytes(UInt64(megabytes) << 20) + " · " + share(cpu(use)) + tr(" of the Mac", " du Mac"), tip: "", why: tr("Starts on its own", "Se lance toute seule"))
-            }
+        // Types spelled out: the older Swift on the CI gives up on inferring them.
+        let running: [(name: String, megabytes: UInt64, use: Double)] = [("Ollama", 640, 0.3), ("AltTab", 109, 0.1), ("Stats", 60, 0.3), ("Rectangle", 40, 0.02)]
+        panel.running = running.filter { !panel.ignored.contains($0.name) }.map { app in
+            let detail = "\(bytes(app.megabytes << 20)) · \(share(cpu(app.use)))" + tr(" of the Mac", " du Mac")
+            return PanelModel.Finding(id: "running:\(app.name)", app: app.name, kind: .install, title: app.name, detail: detail, tip: "",
+                                      why: tr("Starts on its own", "Se lance toute seule"))
+        }
         panel.now = cpu(10)
-        let apps = [("Docker", 6.2, 1.9, 2_100), ("Zen", 2.1, 0.8, 3_400), ("Ghostty", 0.8, 0.2, 300), ("Obsidian", 0.4, 0.1, 600), ("Raycast", 0.2, 0.05, 200)]
-            .map { AppUsage(name: $0.0, cpu: cpu($0.1), watts: $0.2, memory: UInt64($0.3) << 20, processes: 1) }
+        let samples: [(String, Double, Double, UInt64)] = [("Docker", 6.2, 1.9, 2_100), ("Zen", 2.1, 0.8, 3_400), ("Ghostty", 0.8, 0.2, 300), ("Obsidian", 0.4, 0.1, 600), ("Raycast", 0.2, 0.05, 200)]
+        let apps = samples.map { AppUsage(name: $0.0, cpu: cpu($0.1), watts: $0.2, memory: $0.3 << 20, processes: 1) }
         panel.rows = ranked(apps, by: panel.sort).map { app in
             .init(name: app.name, about: tr("Sample app", "App d'exemple"), value: figure(app, by: panel.sort))
         }

@@ -14,7 +14,8 @@ enum Glyph {
             (alert ? Theme.alert : .black).set()
             let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 1.3, dy: 1.3), xRadius: 4.6, yRadius: 4.6)
             path.windingRule = .evenOdd  // the bars are holes: the menu bar shows through
-            for (i, height) in (alert ? [3.0, 5, 9] : [3, 3, 3]).enumerated() {
+            let bars: [Double] = alert ? [3, 5, 9] : [3, 3, 3]
+            for (i, height) in bars.enumerated() {
                 path.appendRoundedRect(NSRect(x: 4.6 + Double(i) * 3.4, y: 4.6, width: 2, height: height), xRadius: 0.6, yRadius: 0.6)
             }
             path.fill()
