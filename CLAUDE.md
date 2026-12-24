@@ -26,6 +26,7 @@ This project is outside the global stack table on purpose (macOS-only, Swift, li
 - Pass the previous snapshot to `snapshot(after:)`: re-reading every path and app name doubled the CPU at rest.
 - Animations on the status item: cap `preferredFrameRateRange` (15), or the WindowServer redraws the menu bar at 120 Hz.
 - A `.transient` popover ignores clicks in other apps unless oynky is the active app, which macOS may refuse: `PanelPopover` watches them itself while open.
+- `NSApp.activate()` may be refused to a menu bar app, and the first click in the panel is then lost: keep `activate(ignoringOtherApps: true)` in `show(from:)`. `swift run oynky --demo` shows it: one click must open the settings menu.
 - No `@State` (no SwiftUI macros plugin in the Command Line Tools): view state lives in `PanelModel`.
 - Never set the status item's image when it has not changed: menu bar managers (Thaw) re-query it through Accessibility each time, and that work is billed to oynky.
 - The app runs on efficiency cores: benchmarks on the command line read ~7× lower than the real cost. Measure the bundled app.
