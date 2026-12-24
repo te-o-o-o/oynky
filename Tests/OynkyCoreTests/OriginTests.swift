@@ -32,6 +32,32 @@ import Testing
     #expect(script(["node", "-e", "server.listen"]) == nil)
 }
 
+@Test func aPartNeverShowsItsCode() {
+    let python = "/opt/homebrew/bin/python3"
+    #expect(partKind(path: python, arguments: ["python3", "-c", "from multiprocessing.spawn import spawn_main; spawn_main(pipe_handle=46)"]) == .pythonWorkers)
+    #expect(partKind(path: python, arguments: ["python3", "-c", "print('hunter2')"]) == .inlineCode)
+    #expect(partKind(path: python, arguments: ["python3", "train.py", "--token", "hunter2"]) == .named("train.py"))
+    #expect(partKind(path: "/opt/homebrew/bin/node", arguments: ["node", "sk9fQ2xLmP4vR7tY1bN8"]) == .named("node"))
+    #expect(partKind(path: "/Applications/Zen.app/Contents/MacOS/zen", arguments: ["zen", "-c", "x"]) == .named("zen"))
+}
+
+@Test func leftBehindNeedsATerminalAndAGoneParent() {
+    func job(_ ppid: Int32, _ pgid: Int32, terminal: Bool = true) -> Job { Job(ppid: ppid, pgid: pgid, terminal: terminal, started: .distantPast) }
+    let jobs: [Int32: Job] = [
+        10: job(1, 9), 11: job(10, 9),  // workers whose program (9) is gone, and their child
+        20: job(1, 19, terminal: false),  // a daemon
+        30: job(5, 29), 5: job(4, 5),  // the end of a pipeline, its shell still there
+        40: job(1, 40),  // heads its own group
+        51: job(1, 50), 50: job(5, 50),  // its program still runs
+    ]
+    #expect(jobs.keys.filter { leftBehind(pid: $0) { jobs[$0] } }.sorted() == [10, 11])
+}
+
+@Test func theJobOfThisProcessIsReadable() {
+    #expect(job(pid: getpid())?.ppid == getppid())
+    #expect(parts([Proc(pid: getpid(), start: 0, path: CommandLine.arguments[0], cpu: 0, energy: 0, memory: 5)]).map(\.pids) == [[getpid()]])
+}
+
 @Test func aVersionNamedFileIsNamedAfterItsCommand() {
     #expect(commandName(executable: "/Users/me/.local/share/claude/versions/2.1.306", argv0: "claude") == "claude")
     #expect(commandName(executable: "/opt/homebrew/bin/node", argv0: "node") == nil)

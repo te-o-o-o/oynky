@@ -49,6 +49,73 @@ public func script(_ arguments: [String]) -> String? {
     return !name.isEmpty && name.allSatisfy { $0.isLetter || $0.isNumber || "-_.@+".contains($0) } ? name : nil
 }
 
+/// How a process sits among the others: its parent, its group (what one shell command started), its terminal.
+public struct Job: Equatable, Sendable {
+    public var ppid: Int32
+    public var pgid: Int32
+    public var terminal: Bool
+    /// Wall clock, unlike `Proc.start`, which does not advance while the Mac sleeps.
+    public var started: Date
+}
+
+/// Nil once the process is gone, and for other users' processes.
+public func job(pid: Int32) -> Job? {
+    var info = proc_bsdinfo()
+    guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, Int32(MemoryLayout<proc_bsdinfo>.size)) > 0 else { return nil }
+    return Job(ppid: Int32(info.pbi_ppid), pgid: Int32(info.pbi_pgid), terminal: info.e_tdev != UInt32.max,
+               started: Date(timeIntervalSince1970: TimeInterval(info.pbi_start_tvsec)))
+}
+
+/// Started from a terminal by a program that quit without closing it: the head of its group is gone
+/// and launchd adopted it, or adopted a parent from the same group. The terminal tells it from a
+/// daemon, which loses its parent on purpose; the parent, from the end of a shell pipeline.
+public func leftBehind(pid: Int32, lookup: (Int32) -> Job? = job(pid:)) -> Bool {
+    guard var at = lookup(pid), at.terminal, at.pgid != pid, lookup(at.pgid) == nil else { return false }
+    let group = at.pgid
+    for _ in 0..<16 {
+        if at.ppid == 1 { return true }
+        guard let up = lookup(at.ppid), up.pgid == group else { return false }
+        at = up
+    }
+    return false
+}
+
+/// An app's processes that run the same thing.
+public struct Part: Equatable, Sendable {
+    public enum Kind: Hashable, Sendable {
+        /// A script, a module or an executable.
+        case named(String)
+        /// Python's `multiprocessing`: copies of a script that share its work. Their command line does not name it.
+        case pythonWorkers
+        case inlineCode
+    }
+    public var kind: Kind
+    public var pids: [Int32]
+    public var memory: UInt64
+    public var started: Date?
+    public var folder: String?
+    public var leftBehind: Bool
+}
+
+/// What a process runs, in words that hold nothing of its command line but a script's name.
+public func partKind(path: String, arguments: [String]) -> Part.Kind {
+    if let name = script(arguments) { return .named(name) }
+    let file = URL(filePath: path).lastPathComponent
+    guard interpreters.contains(file) || file.hasPrefix("python"), arguments.count > 1 else { return .named(file) }
+    if arguments.contains(where: { $0.hasPrefix("from multiprocessing.") }) { return .pythonWorkers }
+    // Same options as in `script(_:)`; anything else it refused to name stays under the program's name.
+    return arguments.contains { ["-c", "-e", "-p", "--eval", "--print"].contains($0) } ? .inlineCode : .named(file)
+}
+
+/// An app's processes grouped by what they run, biggest memory first.
+public func parts(_ procs: [Proc]) -> [Part] {
+    Dictionary(grouping: procs) { partKind(path: $0.path, arguments: arguments(pid: $0.pid) ?? []) }.map { kind, procs in
+        let pids = procs.map(\.pid).sorted()
+        return Part(kind: kind, pids: pids, memory: procs.map(\.memory).reduce(0, +), started: pids.compactMap { job(pid: $0)?.started }.min(),
+                    folder: pids.lazy.compactMap { workingDirectory(pid: $0) }.first { $0 != "/" }, leftBehind: pids.contains { leftBehind(pid: $0) })
+    }.sorted { ($0.memory, $1.pids[0]) > ($1.memory, $0.pids[0]) }
+}
+
 /// The name to show for a program whose file name says nothing: Claude Code runs a file named
 /// `2.1.306`, started as `claude`. Nil when the file name already has letters in it.
 public func commandName(executable: String, argv0: String) -> String? {
