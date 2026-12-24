@@ -25,12 +25,6 @@ public struct Week: Equatable, Sendable {
         public var name: String
         public var before: Double
         public var after: Double
-
-        public init(name: String, before: Double, after: Double) {
-            self.name = name
-            self.before = before
-            self.after = after
-        }
     }
 }
 

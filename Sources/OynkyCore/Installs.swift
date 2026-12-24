@@ -8,12 +8,6 @@ public struct Install: Equatable, Sendable {
     public var name: String
     public var kind: Kind
     public var added: Date
-
-    public init(name: String, kind: Kind, added: Date) {
-        self.name = name
-        self.kind = kind
-        self.added = added
-    }
 }
 
 /// Where installs land, and the kind each place holds.

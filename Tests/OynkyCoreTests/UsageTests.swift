@@ -1,4 +1,4 @@
-import OynkyCore
+@testable import OynkyCore
 import Testing
 
 let chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"

@@ -3,6 +3,7 @@ import OynkyCore
 
 let help = """
     usage: oynky                  start the menu bar app
+           oynky --demo           show the panel with sample data, nothing measured or written
            oynky top [--interval SECONDS] [--limit N] [--sort cpu|energy|memory]
 
     top ranks the apps that used the most over the interval (default 5 s, top 15, by cpu).
@@ -16,8 +17,22 @@ func fail(_ message: String) -> Never {
 
 // The same figures in the table and in the menu.
 func percent(_ cpu: Double) -> String { String(format: "%.1f %%", locale: .current, cpu) }
+/// CPU as a share of the whole Mac, the panel's only unit: 110 % of one core on 12 cores reads "9.2 %".
+func share(_ cpu: Double) -> String {
+    let share = cpu / Double(ProcessInfo.processInfo.activeProcessorCount)
+    return share > 0 && share < 0.05 ? "< " + percent(0.1) : percent(share)
+}
 func milliwatts(_ watts: Double) -> String { String(format: "%.0f mW", watts * 1000) }
 func bytes(_ memory: UInt64) -> String { ByteCountFormatter.string(fromByteCount: Int64(memory), countStyle: .memory) }
+
+/// The figure an app is ranked by, as the panel shows it.
+func figure(_ app: AppUsage, by sort: Sort) -> String {
+    switch sort {
+    case .cpu: share(app.cpu)
+    case .energy: milliwatts(app.watts)
+    case .memory: bytes(app.memory)
+    }
+}
 
 func command(_ arguments: [String]) -> Never {
     var args = arguments

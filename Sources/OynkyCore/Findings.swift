@@ -16,12 +16,6 @@ public struct Climb: Equatable, Sendable {
     public var name: String
     public var from: UInt64
     public var to: UInt64
-
-    public init(name: String, from: UInt64, to: UInt64) {
-        self.name = name
-        self.from = from
-        self.to = to
-    }
 }
 
 /// Third-party apps whose memory went up hour after hour without ever coming back down:
@@ -48,6 +42,14 @@ public func memoryClimbs(_ records: [Record], now: Date, hours: Int = 6, minGrow
 /// How many processes of an app have been running for longer than `age`: what an install left running for good.
 public func longLived(_ snapshot: Snapshot, app: String, age: UInt64 = 3_600_000_000_000) -> Int {
     snapshot.procs.filter { $0.app == app && snapshot.time >= $0.start + age }.count
+}
+
+/// Third-party apps running for over an hour out of sight, whenever they were installed: menu bar
+/// apps and services, what one forgets. `visible` holds the apps with a Dock icon; `launched` the
+/// ones another app started (`launchers(in:)`): a tool in a terminal is that terminal's business.
+public func alwaysRunning(_ snapshot: Snapshot, visible: Set<String>, launched: Set<String>) -> [String] {
+    Set(snapshot.procs.filter { !$0.apple && !visible.contains($0.app) && !launched.contains($0.app) }.map(\.app))
+        .filter { longLived(snapshot, app: $0) > 0 }.sorted()
 }
 
 /// The findings worth a notification now: never told, or told longer ago than the cooldown.

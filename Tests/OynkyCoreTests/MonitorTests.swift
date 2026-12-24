@@ -1,4 +1,4 @@
-import OynkyCore
+@testable import OynkyCore
 import Testing
 
 func snap(_ seconds: UInt64, cpu: UInt64, memory: UInt64 = 0) -> Snapshot {
