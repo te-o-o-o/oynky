@@ -50,6 +50,14 @@ public func longLived(_ snapshot: Snapshot, app: String, age: UInt64 = 3_600_000
     snapshot.procs.filter { $0.app == app && snapshot.time >= $0.start + age }.count
 }
 
+/// Third-party apps running for over an hour out of sight, whenever they were installed: menu bar
+/// apps and services, what one forgets. `visible` holds the apps with a Dock icon; `launched` the
+/// ones another app started (`launchers(in:)`): a tool in a terminal is that terminal's business.
+public func alwaysRunning(_ snapshot: Snapshot, visible: Set<String>, launched: Set<String>) -> [String] {
+    Set(snapshot.procs.filter { !$0.apple && !visible.contains($0.app) && !launched.contains($0.app) }.map(\.app))
+        .filter { longLived(snapshot, app: $0) > 0 }.sorted()
+}
+
 /// The findings worth a notification now: never told, or told longer ago than the cooldown.
 /// Keys name a finding ("hog:Zen"), so the same one is not announced again every minute.
 public func due(_ keys: [String], told: [String: Date], now: Date, cooldown: TimeInterval = 86400) -> [String] {

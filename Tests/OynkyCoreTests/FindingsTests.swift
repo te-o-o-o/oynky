@@ -50,6 +50,19 @@ let gigabyte: UInt64 = 1_000_000_000
     #expect(longLived(s, app: "Google Chrome") == 1)
 }
 
+@Test func alwaysRunningKeepsOnlyWhatIsOutOfSight() {
+    let hour: UInt64 = 3_600_000_000_000
+    let s = Snapshot(time: 3 * hour, procs: [
+        proc(1, "/Applications/Stats.app/Contents/MacOS/Stats", start: 0),
+        proc(2, "/opt/homebrew/bin/ollama", start: hour),
+        proc(3, chrome, start: 0),  // has a Dock icon
+        proc(4, "/opt/homebrew/bin/node", start: 0),  // launched by a terminal
+        proc(5, "/opt/homebrew/bin/fresh", start: 3 * hour - 1),
+        proc(6, "/usr/libexec/trustd", start: 0),  // macOS's own
+    ])
+    #expect(alwaysRunning(s, visible: ["Google Chrome"], launched: ["node"]) == ["Stats", "ollama"])
+}
+
 @Test func installsNameTheAppAndTheAppBehindAService() throws {
     let root = FileManager.default.temporaryDirectory.appending(path: "oynky-installs-\(UUID().uuidString)")
     let apps = root.appending(path: "Applications")
