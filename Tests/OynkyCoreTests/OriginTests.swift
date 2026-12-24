@@ -25,6 +25,13 @@ import Testing
     #expect(script(["zen", "file.html"]) == nil)  // not an interpreter
 }
 
+@Test func inlineCodeIsNeverTakenForAScript() {
+    let code = "from multiprocessing.spawn import spawn_main; spawn_main(tracker_fd=10, pipe_handle=46)"
+    #expect(script(["python3", "-c", code]) == nil)
+    #expect(script(["python3", "-Bc", code]) == nil)
+    #expect(script(["node", "-e", "server.listen"]) == nil)
+}
+
 @Test func aVersionNamedFileIsNamedAfterItsCommand() {
     #expect(commandName(executable: "/Users/me/.local/share/claude/versions/2.1.306", argv0: "claude") == "claude")
     #expect(commandName(executable: "/opt/homebrew/bin/node", argv0: "node") == nil)

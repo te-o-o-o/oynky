@@ -38,12 +38,15 @@ public func script(_ arguments: [String]) -> String? {
     else { return nil }
     var rest = arguments.dropFirst()[...]
     if let m = rest.firstIndex(of: "-m"), rest.index(after: m) < rest.endIndex { return rest[rest.index(after: m)] }
+    // `python -c "…"`, `node -e "…"`: what follows is code, not a script.
+    if let option = rest.prefix(while: { $0.hasPrefix("-") }).last, ["-c", "-e", "-p", "--eval", "--print"].contains(option) { return nil }
     rest = rest.drop { $0.hasPrefix("-") }
     guard let first = rest.first,
           first.contains("/") || first.contains(".") || (first.count < 20 && first.allSatisfy { $0.isLetter || $0 == "-" || $0 == "_" })
     else { return nil }
     let name = URL(filePath: first).lastPathComponent
-    return name.isEmpty ? nil : name
+    // Code can hide behind other options (`-Bc`): a name has no space, bracket or quote.
+    return !name.isEmpty && name.allSatisfy { $0.isLetter || $0.isNumber || "-_.@+".contains($0) } ? name : nil
 }
 
 /// The name to show for a program whose file name says nothing: Claude Code runs a file named
