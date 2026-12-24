@@ -123,6 +123,9 @@ final class PanelModel {
 extension NSPopover {
     func hold(_ panel: PanelModel) {
         behavior = .transient
+        // No arrow, like the system's own menu bar panels. AppKit has no public switch for it:
+        // should this one go away, the arrow comes back and nothing else changes.
+        if responds(to: Selector(("setShouldHideAnchor:"))) { setValue(true, forKey: "shouldHideAnchor") }
         let host = NSHostingController(rootView: PanelView(model: panel))
         host.sizingOptions = .preferredContentSize
         contentViewController = host
@@ -156,8 +159,7 @@ struct PanelView: View {
         .font(.system(size: 13))
         .foregroundStyle(Theme.ink)
         .frame(width: 380)
-        // Past its own bounds, to color the popover's arrow too.
-        .background(Theme.background.padding(-40))
+        .background(Theme.background)
     }
 
     var content: some View {
