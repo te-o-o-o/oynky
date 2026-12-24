@@ -7,7 +7,7 @@ import SwiftUI
 @MainActor
 final class Demo: NSObject, NSApplicationDelegate {
     let item = NSStatusBar.system.statusItem(withLength: Glyph.slot)
-    let popover = NSPopover()
+    let popover = PanelPopover()
     let panel = PanelModel()
     let now = Date()
 

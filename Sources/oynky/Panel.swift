@@ -120,7 +120,10 @@ final class PanelModel {
 }
 
 /// The same popover for the app and the demo.
-extension NSPopover {
+final class PanelPopover: NSPopover {
+    /// Sees the clicks in other apps while the panel is open.
+    private var outside: Any?
+
     func hold(_ panel: PanelModel) {
         behavior = .transient
         // No arrow, like the system's own menu bar panels. AppKit has no public switch for it:
@@ -129,6 +132,7 @@ extension NSPopover {
         let host = NSHostingController(rootView: PanelView(model: panel))
         host.sizingOptions = .preferredContentSize
         contentViewController = host
+        NotificationCenter.default.addObserver(self, selector: #selector(closed), name: NSPopover.didCloseNotification, object: self)
     }
 
     func show(from button: NSStatusBarButton) {
@@ -136,6 +140,16 @@ extension NSPopover {
         appearance = NSApp.effectiveAppearance
         NSApp.activate()  // so the panel gets the mouse and closes on a click elsewhere
         show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        // `.transient` only closes it once oynky is the active app, which macOS may refuse to a menu bar app.
+        outside = outside ?? NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            MainActor.assumeIsolated { self?.performClose(nil) }
+        }
+    }
+
+    /// No monitor while closed: it would wake oynky on every click.
+    @objc private func closed(_: Notification) {
+        outside.map(NSEvent.removeMonitor)
+        outside = nil
     }
 }
 

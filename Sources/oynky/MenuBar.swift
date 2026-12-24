@@ -11,7 +11,7 @@ func tr(_ english: String, _ frenchText: String) -> String { french ? frenchText
 @MainActor
 final class MenuBar: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     let item = NSStatusBar.system.statusItem(withLength: Glyph.slot)
-    let popover = NSPopover()
+    let popover = PanelPopover()
     let panel = PanelModel()
     let history = History(directory: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(path: "oynky"))
     var monitor = Monitor()
