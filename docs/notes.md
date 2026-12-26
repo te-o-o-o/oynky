@@ -31,6 +31,7 @@
 - A file named like a version (Claude Code's `2.1.306`) is named after argv[0] (`claude`), read only for such files.
 - Parents: `PROC_PIDT_SHORTBSDINFO`, not `PROC_PIDTBSDINFO`: the full one is refused for root's processes, and root's `login` sits between a terminal and its shell, which broke "launched by Ghostty" and the in-use rule for terminal tools.
 - Apple's code is told by its signature's issuer (`Apple Code Signing Certification Authority`): the leaf's name changed from "Software Signing" to "macOS Software Signing".
+- Releases are published from the Mac (`release.sh`), not from GitHub Actions: from 23 to 26 December 2026, 5 macOS jobs out of 21 across three repos were cancelled without ever getting a runner. The CI still checks each push with an older Swift than the Mac's, which found two build errors. The app is signed with the macseal-builder identity, the same for every version.
 
 ## Not handled yet
 

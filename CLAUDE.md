@@ -14,7 +14,7 @@ This project is outside the global stack table on purpose (macOS-only, Swift, li
 - `swift run oynky --demo`: the panel with sample data, nothing measured or written; `-open week` (or `battery`, `Docker`, `climb:Zen`) unfolds a line, `-NSRequiresAquaSystemAppearance YES` forces the light look
 - Never run a second oynky next to the installed one: both write the same history. `CFFIXED_USER_HOME=<folder> .build/debug/oynky` gives it a home of its own
 - `./bundle.sh`: universal release build packed as `.build/oynky.app` (ad-hoc signed, `LSUIElement`); its `VERSION` is the one version
-- Release: bump `VERSION` in `bundle.sh` and the README badges → date the CHANGELOG section → `chore: release X.Y.Z` → `git tag vX.Y.Z && git push --tags`; `release.yml` checks the tag against `VERSION`, tests, packs the app as a `.dmg` and a `.zip`, and publishes the GitHub release
+- Release: bump `VERSION` in `bundle.sh` and the README badges → date the CHANGELOG section → `chore: release X.Y.Z` → push, wait for a green CI when GitHub has a macOS runner → `./release.sh` (tests, app, signature by `../macseal-builder`, `.dmg` and `.zip`, tag, GitHub release); `./release.sh --dry-run` publishes nothing
 - Only Command Line Tools here (no Xcode): tests use Swift Testing, not XCTest.
 - Measure the app at rest: `ps -o time= -p $(pgrep -f oynky.app/Contents/MacOS/oynky)` twice, 2 minutes apart.
 
