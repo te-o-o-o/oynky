@@ -1,8 +1,14 @@
 name: ci
 
+# macOS runners are scarce: one run per change, and a newer push replaces the run before it.
 on:
   push:
+    branches: [main]
   pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
