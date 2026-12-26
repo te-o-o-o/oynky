@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 (2026-12-26)
 
 ### Added
 
@@ -15,8 +15,8 @@
 - Programs with no author say where they come from: the script an interpreter runs, where the program lives (Homebrew, npm, a build or temporary folder), the folder it was started from, and the app that downloaded it.
 - Claude Code shows up as `claude`, all versions together, instead of its version number.
 - Each app's share of a battery charge over the last 24 hours, and the minutes of battery it costs.
-- Notifications for new findings, at most once a day each; a click opens the menu.
-- Menu bar app: the apps using the most CPU, energy and memory right now and over the last hour, refreshed every second while the menu is open.
+- Notifications for new findings, at most once a day each; a click opens the panel.
+- Menu bar app: the apps using the most CPU, energy and memory right now and over the last hour, refreshed every 2 seconds while the panel is open.
 - Apps that keep the CPU busy in the background, while you are not using them.
 - Apps whose memory keeps growing for hours without coming back down.
 - The resource reports macOS writes itself (CPU, wakeups, disk writes), for third-party apps.

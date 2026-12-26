@@ -1,7 +1,11 @@
 <h1 align="center">oynky</h1>
 <p align="center">Finds the apps that quietly eat your Mac. Watches, never kills on its own: a detective, not a bouncer.</p>
-<p align="center"><sub>unreleased · Swift · macOS · MIT</sub></p>
+<p align="center"><sub>v0.1.0 · Swift · macOS · MIT</sub></p>
 <p align="center"><a href="#features">Features</a> · <a href="#install">Install</a> · <a href="#usage">Usage</a> · <a href="#development">Development</a> · <a href="README.fr.md">Français</a></p>
+
+<p align="center">
+  <img src="docs/panel.png" width="406" alt="The oynky panel over sample data: two apps to watch, the third-party CPU as a green curve, Docker unfolded with its curve turning vermilion, then the apps that run all the time">
+</p>
 
 ## Features
 
@@ -24,7 +28,11 @@ Activity Monitor tells you how much. oynky tells you who, since when, and whethe
 
 ## Install
 
-From source (needs the Xcode Command Line Tools, macOS 14 or later):
+Download `oynky-macos-universal.dmg` from the [latest release](https://github.com/te-o-o-o/oynky/releases/latest), open it and drag `oynky.app` onto Applications (a `.zip` of the same app is there too). macOS 14 or later, Apple Silicon and Intel; it has not been run on an Intel Mac yet.
+
+The app is not signed with an Apple Developer ID, so macOS blocks it on first launch and only offers **Done** or **Move to Trash**: pick **Done**, then **Open Anyway** in System Settings → Privacy & Security. Or run `xattr -d com.apple.quarantine /Applications/oynky.app` once.
+
+From source (needs the Xcode Command Line Tools):
 
 ```sh
 git clone https://github.com/te-o-o-o/oynky && cd oynky

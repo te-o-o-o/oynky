@@ -1,7 +1,11 @@
 <h1 align="center">oynky</h1>
 <p align="center">Débusque les apps qui dévorent votre Mac en douce. Observe, ne tue jamais de son propre chef : un détective, pas un videur.</p>
-<p align="center"><sub>pas encore publié · Swift · macOS · MIT</sub></p>
+<p align="center"><sub>v0.1.0 · Swift · macOS · MIT</sub></p>
 <p align="center"><a href="#fonctionnalités">Fonctionnalités</a> · <a href="#installation">Installation</a> · <a href="#utilisation">Utilisation</a> · <a href="#développement">Développement</a> · <a href="README.md">English</a></p>
+
+<p align="center">
+  <img src="docs/panel.fr.png" width="406" alt="Le panneau d'oynky avec des données d'exemple : deux apps à surveiller, le CPU des apps tierces en courbe verte, Docker déplié avec sa courbe qui passe au vermillon, puis les apps qui tournent en permanence">
+</p>
 
 ## Fonctionnalités
 
@@ -24,7 +28,11 @@ Le Moniteur d'activité dit combien. oynky dit qui, depuis quand, et si c'est no
 
 ## Installation
 
-Depuis les sources (outils en ligne de commande Xcode requis, macOS 14 ou plus récent) :
+Téléchargez `oynky-macos-universal.dmg` depuis la [dernière version](https://github.com/te-o-o-o/oynky/releases/latest), ouvrez-le et glissez `oynky.app` sur Applications (un `.zip` de la même app est aussi disponible). macOS 14 ou plus récent, Apple Silicon et Intel ; elle n'a pas encore tourné sur un Mac Intel.
+
+L'app n'est pas signée avec un Developer ID d'Apple : macOS la bloque au premier lancement et ne propose que **Terminé** ou **Placer dans la corbeille**. Choisissez **Terminé**, puis **Ouvrir quand même** dans Réglages Système → Confidentialité et sécurité. Ou lancez une fois `xattr -d com.apple.quarantine /Applications/oynky.app`.
+
+Depuis les sources (outils en ligne de commande Xcode requis) :
 
 ```sh
 git clone https://github.com/te-o-o-o/oynky && cd oynky
