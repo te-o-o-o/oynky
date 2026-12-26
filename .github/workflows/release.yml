@@ -24,6 +24,14 @@ jobs:
       - run: swift test
       - run: ./bundle.sh
 
+      # Re-signs the ad-hoc build with the one release identity, so macOS sees every version as the same app.
+      # doctor fails the release on a bad app.
+      - uses: te-o-o-o/macseal-builder@v0.1.1
+        with:
+          app: .build/oynky.app
+          p12: ${{ secrets.MACOS_CERT_P12 }}
+          password: ${{ secrets.MACOS_CERT_PASSWORD }}
+
       - name: Zip the app
         run: ditto -c -k --norsrc --noextattr --keepParent .build/oynky.app oynky-macos-universal.zip
 
@@ -48,7 +56,7 @@ jobs:
           Download `oynky-macos-universal.dmg`, open it and drag `oynky.app` onto Applications. The `.zip` holds the same app.
           The binary inside is also the command line tool: `/Applications/oynky.app/Contents/MacOS/oynky top`.
 
-          The app is not signed with an Apple Developer ID, so macOS blocks it on first launch. Either right-click it and pick **Open**, or run once:
+          The app is not signed with an Apple Developer ID, so macOS blocks it on first launch and only offers **Done** or **Move to Trash**: pick **Done**, then **Open Anyway** in System Settings → Privacy & Security. Or run once:
 
           ```sh
           xattr -d com.apple.quarantine /Applications/oynky.app
