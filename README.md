@@ -1,6 +1,6 @@
 <h1 align="center">oynky</h1>
 <p align="center">Finds the apps that quietly eat your Mac. Watches, never kills on its own: a detective, not a bouncer.</p>
-<p align="center"><sub>v0.1.0 · Swift · macOS · MIT</sub></p>
+<p align="center"><sub>v0.1.1 · Swift · macOS · MIT</sub></p>
 <p align="center"><a href="#features">Features</a> · <a href="#install">Install</a> · <a href="#usage">Usage</a> · <a href="#development">Development</a> · <a href="README.fr.md">Français</a></p>
 
 <p align="center">

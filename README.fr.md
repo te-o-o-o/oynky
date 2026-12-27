@@ -1,6 +1,6 @@
 <h1 align="center">oynky</h1>
 <p align="center">Débusque les apps qui dévorent votre Mac en douce. Observe, ne tue jamais de son propre chef : un détective, pas un videur.</p>
-<p align="center"><sub>v0.1.0 · Swift · macOS · MIT</sub></p>
+<p align="center"><sub>v0.1.1 · Swift · macOS · MIT</sub></p>
 <p align="center"><a href="#fonctionnalités">Fonctionnalités</a> · <a href="#installation">Installation</a> · <a href="#utilisation">Utilisation</a> · <a href="#développement">Développement</a> · <a href="README.md">English</a></p>
 
 <p align="center">

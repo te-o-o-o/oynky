@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 (2026-12-27)
+
+### Added
+
+- The version of oynky at the bottom of the panel, next to its name.
+
 ## 0.1.0 (2026-12-27)
 
 ### Added
