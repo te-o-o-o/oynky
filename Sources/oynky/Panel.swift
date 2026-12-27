@@ -359,7 +359,9 @@ struct PanelView: View {
 
     var footer: some View {
         HStack {
-            Text("oynky").font(.system(size: 12))
+            // Only the bundled app knows its version: nothing after the name under `swift run`.
+            Text(["oynky", Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String].compactMap(\.self).joined(separator: " "))
+                .font(.system(size: 12))
             Spacer()
             Menu {
                 if let on = model.openAtLogin {
